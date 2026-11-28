@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmniMind AI - Healthcare</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Segoe UI, Arial, sans-serif; background: #eef2f7; display: flex; justify-content: center; }
+  .app { width: 100%; max-width: 760px; height: 100vh; display: flex; flex-direction: column; background: #fff; box-shadow: 0 0 20px rgba(0,0,0,.08); }
+  header { padding: 14px 18px; background: #0f766e; color: #fff; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { margin: 0; font-size: 18px; }
+  header small { opacity: .85; }
+  .actions button { background: rgba(255,255,255,.18); color: #fff; border: 0; padding: 6px 10px; border-radius: 6px; cursor: pointer; margin-left: 6px; font-size: 13px; }
+  .actions button:hover { background: rgba(255,255,255,.3); }
+  #chat { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 80%; padding: 10px 14px; border-radius: 14px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; font-size: 15px; }
+  .bot { background: #f1f5f9; align-self: flex-start; border-bottom-left-radius: 4px; }
+  .user { background: #0f766e; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+  .msg a { color: #0b5ed7; }
+  .msg details { margin-top: 8px; font-size: 13px; color: #475569; }
+  #suggestions { padding: 8px 18px; display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid #e2e8f0; }
+  #suggestions button { background: #fff; border: 1px solid #0f766e; color: #0f766e; padding: 6px 12px; border-radius: 16px; cursor: pointer; font-size: 13px; }
+  #suggestions button:hover { background: #0f766e; color: #fff; }
+  #status { padding: 4px 18px; font-size: 12px; color: #0f766e; min-height: 20px; }
+  form { display: flex; gap: 8px; padding: 12px 18px; border-top: 1px solid #e2e8f0; }
+  #input { flex: 1; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 20px; font-size: 15px; outline: none; }
+  #input:focus { border-color: #0f766e; }
+  .send { background: #0f766e; color: #fff; border: 0; padding: 0 18px; border-radius: 20px; cursor: pointer; font-size: 15px; }
+  .clip { background: #f1f5f9; border: 0; border-radius: 50%; width: 40px; cursor: pointer; font-size: 18px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div><h1>OmniMind AI</h1><small>Healthcare project assistant</small></div>
+    <div class="actions">
+      <button id="modeBtn" disabled>Mode: Project chat</button>
+      <button id="newBtn">New chat</button>
+    </div>
+  </header>
+
+  <div id="chat"></div>
+  <div id="status"></div>
+  <div id="suggestions"></div>
+
+  <form id="form">
+    <button type="button" class="clip" id="clipBtn" title="Upload a PDF or TXT">📎</button>
+    <input type="file" id="fileInput" accept=".pdf,.txt" hidden>
+    <input id="input" placeholder="Ask about the healthcare project..." autocomplete="off">
+    <button class="send" type="submit">Send</button>
+  </form>
+</div>
+
+<script>
+let sessionId = null;
+let apiKey = "";
+let docMode = false;
+let hasDoc = false;
+
+const chat = document.getElementById("chat");
+const input = document.getElementById("input");
+const statusEl = document.getElementById("status");
+const sugBox = document.getElementById("suggestions");
+const modeBtn = document.getElementById("modeBtn");
+
+function linkify(el, text) {
+  text.split(/(https?:\/\/[^\s]+)/g).forEach(part => {
+    if (/^https?:\/\//.test(part)) {
+      const a = document.createElement("a");
+      a.href = part; a.textContent = part; a.target = "_blank";
+      el.appendChild(a);
+    } else {
+      el.appendChild(document.createTextNode(part));
+    }
+  });
+}
+
+function addMsg(text, who, sources) {
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  linkify(div, text);
+  if (sources && sources.length) {
+    const d = document.createElement("details");
+    const s = document.createElement("summary");
+    s.textContent = "Sources from your document";
+    d.appendChild(s);
+    sources.forEach(src => {
+      const p = document.createElement("p");
+      p.textContent = src;
+      d.appendChild(p);
+    });
+    div.appendChild(d);
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+function showSuggestions(list) {
+  sugBox.innerHTML = "";
+  list.forEach(text => {
+    const b = document.createElement("button");
+    b.textContent = text;
+    b.onclick = () => send(text);
+    sugBox.appendChild(b);
+  });
+}
+
+function errText(d) {
+  if (!d || !d.detail) return "Something went wrong";
+  return typeof d.detail === "string" ? d.detail : "Invalid request";
+}
+
+async function startChat() {
+  chat.innerHTML = "";
+  docMode = false; hasDoc = false;
+  modeBtn.disabled = true;
+  modeBtn.textContent = "Mode: Project chat";
+  statusEl.textContent = "";
+  try {
+    const r = await fetch("/api/chat/start", { method: "POST" });
+    const d = await r.json();
+    sessionId = d.session_id;
+    addMsg(d.message, "bot");
+    showSuggestions(d.suggestions);
+  } catch (e) {
+    addMsg("Cannot reach the server. Is uvicorn running?", "bot");
+  }
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text) return;
+  input.value = "";
+  addMsg(text, "user");
+  const wait = addMsg("Thinking...", "bot");
+
+  try {
+    let r;
+    if (docMode) {
+      r = await fetch("/api/documents/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-api-key": apiKey },
+        body: JSON.stringify({ session_id: sessionId, question: text })
+      });
+    } else {
+      r = await fetch("/api/chat/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, message: text })
+      });
+    }
+    const d = await r.json();
+    wait.remove();
+    if (!r.ok) { addMsg("Error: " + errText(d), "bot"); return; }
+    if (docMode) addMsg(d.answer, "bot", d.sources);
+    else { addMsg(d.reply, "bot"); showSuggestions(d.suggestions); }
+  } catch (e) {
+    wait.remove();
+    addMsg("Network error. Try again.", "bot");
+  }
+}
+
+document.getElementById("form").onsubmit = e => { e.preventDefault(); send(input.value); };
+document.getElementById("newBtn").onclick = startChat;
+
+modeBtn.onclick = () => {
+  docMode = !docMode;
+  modeBtn.textContent = docMode ? "Mode: Document chat" : "Mode: Project chat";
+  input.placeholder = docMode ? "Ask about your uploaded document..." : "Ask about the healthcare project...";
+  statusEl.textContent = docMode ? "Answers now come from your uploaded document." : "";
+};
+
+document.getElementById("clipBtn").onclick = () => {
+  if (!apiKey) {
+    apiKey = prompt("Enter your API key (APP_API_KEY from .env):") || "";
+    if (!apiKey) return;
+  }
+  document.getElementById("fileInput").click();
+};
+
+document.getElementById("fileInput").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  statusEl.textContent = "Uploading " + file.name + "...";
+  const fd = new FormData();
+  fd.append("session_id", sessionId);
+  fd.append("file", file);
+  try {
+    const r = await fetch("/api/documents/upload", { method: "POST", headers: { "x-api-key": apiKey }, body: fd });
+    const d = await r.json();
+    if (!r.ok) {
+      if (r.status === 401) apiKey = "";
+      statusEl.textContent = "";
+      addMsg("Upload failed: " + errText(d), "bot");
+    } else {
+      hasDoc = true; docMode = true;
+      modeBtn.disabled = false;
+      modeBtn.textContent = "Mode: Document chat";
+      input.placeholder = "Ask about your uploaded document...";
+      statusEl.textContent = "Document ready: " + file.name;
+      addMsg("Document uploaded (" + d.chunks + " parts). Ask me anything about it. Use the Mode button to go back to project chat.", "bot");
+    }
+  } catch (err) {
+    statusEl.textContent = "";
+    addMsg("Upload error. Try again.", "bot");
+  }
+  e.target.value = "";
+};
+
+startChat();
+</script>
+</body>
+</html>

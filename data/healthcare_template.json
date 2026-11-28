@@ -1,0 +1,99 @@
+{
+  "title": "AI-Powered Healthcare Intelligence System",
+  "overview": "An API-based decision-support prototype that combines patient risk prediction, medical image classification, clinical text analysis and a document-grounded assistant. Not a replacement for professional diagnosis.",
+  "problem": "Healthcare data is spread across tables, images and free text. Doctors and students lose time searching it, and manual screening is slow and inconsistent.",
+  "objectives": [
+    "Predict disease risk with F1 above 0.80",
+    "Classify chest X-rays with ROC-AUC above 0.90",
+    "Extract medical entities from clinical text",
+    "Answer questions from medical documents with source references"
+  ],
+  "modules": [
+    {
+      "name": "Disease-risk prediction",
+      "algorithms": ["Logistic Regression", "Random Forest", "XGBoost"],
+      "input": "Patient features (age, BP, cholesterol, etc.)",
+      "output": "Risk class and probability"
+    },
+    {
+      "name": "Medical image classification",
+      "algorithms": ["CNN", "Transfer learning (ResNet, EfficientNet)"],
+      "input": "Chest X-ray image",
+      "output": "Normal or pneumonia with confidence"
+    },
+    {
+      "name": "Medical text processing",
+      "algorithms": ["Named Entity Recognition", "Transformer classification (BioBERT)"],
+      "input": "Clinical note text",
+      "output": "Entities (diseases, drugs, symptoms) and category"
+    },
+    {
+      "name": "Document Q&A (RAG)",
+      "algorithms": ["Sentence Transformers", "FAISS or ChromaDB", "LLM"],
+      "input": "Question and uploaded medical document",
+      "output": "Grounded answer with source"
+    },
+    {
+      "name": "REST API layer",
+      "algorithms": ["FastAPI"],
+      "input": "HTTP requests",
+      "output": "JSON responses"
+    }
+  ],
+  "datasets": [
+    {
+      "name": "UCI Heart Disease",
+      "use": "Risk prediction",
+      "link": "https://archive.ics.uci.edu/dataset/45/heart+disease"
+    },
+    {
+      "name": "Chest X-Ray Images (Pneumonia)",
+      "use": "Image classification",
+      "link": "https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia"
+    },
+    {
+      "name": "MTSamples medical transcriptions",
+      "use": "Text processing",
+      "link": "https://www.kaggle.com/datasets/tboyle10/medicaltranscriptions"
+    },
+    {
+      "name": "PubMedQA",
+      "use": "Document Q&A",
+      "link": "https://pubmedqa.github.io/"
+    }
+  ],
+  "metrics": {
+    "risk_prediction": ["F1", "ROC-AUC", "Recall"],
+    "image_classification": ["Accuracy", "ROC-AUC", "Sensitivity"],
+    "text_processing": ["Entity F1", "Precision", "Recall"],
+    "rag": ["Faithfulness", "Answer relevance", "Recall@K"]
+  },
+  "tech_stack": {
+    "language": "Python",
+    "ml": ["Scikit-learn", "XGBoost"],
+    "dl": ["PyTorch"],
+    "nlp": ["spaCy", "Hugging Face Transformers"],
+    "rag": ["Sentence Transformers", "FAISS", "LangChain"],
+    "backend": "FastAPI",
+    "database": "PostgreSQL",
+    "testing": ["Pytest", "Postman"],
+    "deployment": "Docker"
+  },
+  "deliverables": [
+    "Source code and GitHub repo",
+    "Healthcare template and knowledge base",
+    "REST API with Swagger docs",
+    "Postman collection",
+    "Tests and test report",
+    "Docker setup and README"
+  ],
+  "timeline_12_weeks": [
+    "Weeks 1-2: Setup, template, chat flow",
+    "Weeks 3-4: Follow-up handling and sessions",
+    "Weeks 5-6: LLM integration",
+    "Weeks 7-8: RAG",
+    "Weeks 9-10: Auth, rate limits, error handling",
+    "Week 11: Testing",
+    "Week 12: Docker, deploy, docs"
+  ]
+}
